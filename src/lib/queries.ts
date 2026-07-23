@@ -1,9 +1,10 @@
+import { supabase } from "@/integrations/supabase/client";
 import {
   RESTAURANT_ID,
-  categories,
-  dailyMenu,
-  products,
-  restaurant,
+  categories as localCategories,
+  dailyMenu as localDailyMenu,
+  products as localProducts,
+  restaurant as localRestaurant,
   type Category,
   type DailyMenu,
   type Product,
@@ -11,23 +12,97 @@ import {
 } from "@/data/menu";
 
 export { RESTAURANT_ID };
+export {
+  localCategories,
+  localDailyMenu,
+  localProducts,
+  localRestaurant,
+};
 export type { Category, DailyMenu, Product, Restaurant };
 
-export async function fetchRestaurant(): Promise<Restaurant> {
-  return restaurant;
-}
+const sortedLocalCategories = () => [...localCategories].sort((a, b) => a.sort_order - b.sort_order);
 
-export async function fetchCategories(): Promise<Category[]> {
-  return [...categories].sort((a, b) => a.sort_order - b.sort_order);
-}
-
-export async function fetchProducts(): Promise<Product[]> {
-  return [...products].sort((a, b) => {
+const sortedLocalProducts = () =>
+  [...localProducts].sort((a, b) => {
     if (a.category_id === b.category_id) return a.sort_order - b.sort_order;
     return (a.category_id ?? "").localeCompare(b.category_id ?? "", "tr-TR");
   });
+
+function hasSupabaseConfig() {
+  const viteEnv = import.meta.env;
+  const processEnv = typeof process !== "undefined" ? process.env : {};
+  return Boolean(
+    (viteEnv.VITE_SUPABASE_URL || processEnv.SUPABASE_URL)
+      && (viteEnv.VITE_SUPABASE_PUBLISHABLE_KEY || processEnv.SUPABASE_PUBLISHABLE_KEY),
+  );
+}
+
+async function queryWithFallback<T>(query: () => Promise<T | null | undefined>, fallback: T): Promise<T> {
+  if (!hasSupabaseConfig()) return fallback;
+
+  try {
+    const data = await query();
+    if (Array.isArray(data) && data.length === 0) return fallback;
+    return data ?? fallback;
+  } catch (error) {
+    console.warn("[menu] Supabase verisi okunamadı, yerel menü kullanılıyor.", error);
+    return fallback;
+  }
+}
+
+export async function fetchRestaurant(): Promise<Restaurant> {
+  const restaurant = await queryWithFallback(async () => {
+    const { data, error } = await supabase
+      .from("restaurants")
+      .select("*")
+      .eq("id", RESTAURANT_ID)
+      .maybeSingle();
+    if (error) throw error;
+    return data as unknown as Restaurant | null;
+  }, localRestaurant);
+  return { ...restaurant, is_open: localRestaurant.is_open };
+}
+
+export async function fetchCategories(): Promise<Category[]> {
+  return queryWithFallback(async () => {
+    const { data, error } = await supabase
+      .from("categories")
+      .select("*")
+      .eq("restaurant_id", RESTAURANT_ID)
+      .order("sort_order");
+    if (error) throw error;
+    return data as unknown as Category[];
+  }, sortedLocalCategories());
+}
+
+export async function fetchProducts(): Promise<Product[]> {
+  return queryWithFallback(async () => {
+    const { data, error } = await supabase
+      .from("products")
+      .select("*")
+      .eq("restaurant_id", RESTAURANT_ID)
+      .order("sort_order");
+    if (error) throw error;
+    return data as unknown as Product[];
+  }, sortedLocalProducts());
 }
 
 export async function fetchDailyMenu(): Promise<DailyMenu | null> {
-  return dailyMenu;
+  if (!hasSupabaseConfig()) return localDailyMenu;
+
+  try {
+    const today = new Date().toISOString().slice(0, 10);
+    const { data, error } = await supabase
+      .from("daily_menus")
+      .select("*")
+      .eq("restaurant_id", RESTAURANT_ID)
+      .eq("menu_date", today)
+      .eq("is_active", true)
+      .maybeSingle();
+    if (error) throw error;
+    return (data as unknown as DailyMenu | null) ?? localDailyMenu;
+  } catch (error) {
+    console.warn("[menu] Günün menüsü Supabase'den okunamadı, yerel veri kullanılıyor.", error);
+    return localDailyMenu;
+  }
 }

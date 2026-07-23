@@ -1,3 +1,5 @@
+import { businessSettings } from "@/config/business";
+
 export const RESTAURANT_ID = "00000000-0000-0000-0000-000000000001";
 
 export type Restaurant = {
@@ -74,6 +76,28 @@ const categoryDescriptions: Record<string, { tr: string; en: string }> = {
   daily: { tr: "Günün öne çıkan lezzetleri.", en: "Today's highlighted flavors." },
 };
 
+export const CATEGORY_IDS = {
+  breakfast: "10000000-0000-0000-0000-000000000001",
+  soups: "10000000-0000-0000-0000-000000000002",
+  regional: "10000000-0000-0000-0000-000000000003",
+  gozleme: "10000000-0000-0000-0000-000000000004",
+  eggs: "10000000-0000-0000-0000-000000000005",
+  desserts: "10000000-0000-0000-0000-000000000006",
+  drinks: "10000000-0000-0000-0000-000000000007",
+  daily: "10000000-0000-0000-0000-000000000008",
+} as const;
+
+const categoryDescriptionById: Record<string, { tr: string; en: string }> = {
+  [CATEGORY_IDS.breakfast]: categoryDescriptions.breakfast,
+  [CATEGORY_IDS.soups]: categoryDescriptions.soups,
+  [CATEGORY_IDS.regional]: categoryDescriptions.regional,
+  [CATEGORY_IDS.gozleme]: categoryDescriptions.gozleme,
+  [CATEGORY_IDS.eggs]: categoryDescriptions.eggs,
+  [CATEGORY_IDS.desserts]: categoryDescriptions.desserts,
+  [CATEGORY_IDS.drinks]: categoryDescriptions.drinks,
+  [CATEGORY_IDS.daily]: categoryDescriptions.daily,
+};
+
 export const restaurant: Restaurant = {
   id: RESTAURANT_ID,
   name: "HANLARÖNÜ",
@@ -85,20 +109,20 @@ export const restaurant: Restaurant = {
   maps_url: null,
   instagram_url: null,
   opening_hours: "07:00 - 22:00",
-  is_open: true,
+  is_open: businessSettings.isOpen,
   about_text:
     "Geleneksel Beypazarı lezzetlerini keşfedin. Ev yapımı yemekler, kahvaltı çeşitleri ve yöresel tatlar sizi bekliyor.",
 };
 
 export const categories: Category[] = [
-  { id: "breakfast", restaurant_id: RESTAURANT_ID, name_tr: "Kahvaltılar", name_en: "Breakfasts", icon: "Coffee", sort_order: 1, is_active: true },
-  { id: "soups", restaurant_id: RESTAURANT_ID, name_tr: "Çorba Çeşitleri", name_en: "Soups", icon: "Soup", sort_order: 2, is_active: true },
-  { id: "regional", restaurant_id: RESTAURANT_ID, name_tr: "Yöresel Ürünler", name_en: "Regional Dishes", icon: "Utensils", sort_order: 3, is_active: true },
-  { id: "gozleme", restaurant_id: RESTAURANT_ID, name_tr: "Gözlemeler", name_en: "Gozleme", icon: "Wheat", sort_order: 4, is_active: true },
-  { id: "eggs", restaurant_id: RESTAURANT_ID, name_tr: "Menemen ve Sahandalar", name_en: "Menemen & Eggs", icon: "Egg", sort_order: 5, is_active: true },
-  { id: "desserts", restaurant_id: RESTAURANT_ID, name_tr: "Tatlılar", name_en: "Desserts", icon: "Cake", sort_order: 6, is_active: true },
-  { id: "drinks", restaurant_id: RESTAURANT_ID, name_tr: "İçecekler", name_en: "Drinks", icon: "CupSoda", sort_order: 7, is_active: true },
-  { id: "daily", restaurant_id: RESTAURANT_ID, name_tr: "Günün Menüsü", name_en: "Daily Menu", icon: "Star", sort_order: 8, is_active: true },
+  { id: CATEGORY_IDS.breakfast, restaurant_id: RESTAURANT_ID, name_tr: "Kahvaltılar", name_en: "Breakfasts", icon: "Coffee", sort_order: 1, is_active: true },
+  { id: CATEGORY_IDS.soups, restaurant_id: RESTAURANT_ID, name_tr: "Çorba Çeşitleri", name_en: "Soups", icon: "Soup", sort_order: 2, is_active: true },
+  { id: CATEGORY_IDS.regional, restaurant_id: RESTAURANT_ID, name_tr: "Yöresel Ürünler", name_en: "Regional Dishes", icon: "Utensils", sort_order: 3, is_active: true },
+  { id: CATEGORY_IDS.gozleme, restaurant_id: RESTAURANT_ID, name_tr: "Gözlemeler", name_en: "Gozleme", icon: "Wheat", sort_order: 4, is_active: true },
+  { id: CATEGORY_IDS.eggs, restaurant_id: RESTAURANT_ID, name_tr: "Menemen ve Sahandalar", name_en: "Menemen & Eggs", icon: "Egg", sort_order: 5, is_active: true },
+  { id: CATEGORY_IDS.desserts, restaurant_id: RESTAURANT_ID, name_tr: "Tatlılar", name_en: "Desserts", icon: "Cake", sort_order: 6, is_active: true },
+  { id: CATEGORY_IDS.drinks, restaurant_id: RESTAURANT_ID, name_tr: "İçecekler", name_en: "Drinks", icon: "CupSoda", sort_order: 7, is_active: true },
+  { id: CATEGORY_IDS.daily, restaurant_id: RESTAURANT_ID, name_tr: "Günün Menüsü", name_en: "Daily Menu", icon: "Star", sort_order: 8, is_active: true },
 ];
 
 type ProductSeed = {
@@ -126,12 +150,16 @@ function slugify(value: string) {
 }
 
 function product(seed: ProductSeed): Product {
-  const description = categoryDescriptions[seed.category_id] ?? null;
+  const categoryId =
+    seed.category_id in CATEGORY_IDS
+      ? CATEGORY_IDS[seed.category_id as keyof typeof CATEGORY_IDS]
+      : seed.category_id;
+  const description = categoryDescriptionById[categoryId] ?? null;
 
   return {
     id: `${seed.category_id}-${slugify(seed.name_tr)}`,
     restaurant_id: RESTAURANT_ID,
-    category_id: seed.category_id,
+    category_id: categoryId,
     name_tr: seed.name_tr,
     name_en: null,
     description_tr: description?.tr ?? null,

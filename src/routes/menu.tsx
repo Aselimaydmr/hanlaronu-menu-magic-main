@@ -7,10 +7,12 @@ import {
 } from "lucide-react";
 import {
   fetchCategories, fetchProducts, fetchRestaurant, fetchDailyMenu,
+  localCategories, localDailyMenu, localProducts, localRestaurant,
   type Product, type Category,
 } from "@/lib/queries";
 import { formatTL, storagePublicUrl } from "@/lib/format";
 import { useT, useLang, setLang, pickLang } from "@/lib/i18n";
+import { menuQueryOptions } from "@/lib/query-options";
 
 export const Route = createFileRoute("/menu")({
   head: () => ({
@@ -27,10 +29,30 @@ export const Route = createFileRoute("/menu")({
 type ProductFilter = "all" | "veg" | "spicy" | "featured" | "available";
 
 function MenuPage() {
-  const { data: restaurant } = useQuery({ queryKey: ["restaurant"], queryFn: fetchRestaurant });
-  const { data: categories = [] } = useQuery({ queryKey: ["categories"], queryFn: fetchCategories });
-  const { data: products = [] } = useQuery({ queryKey: ["products"], queryFn: fetchProducts });
-  const { data: dailyMenu } = useQuery({ queryKey: ["dailyMenu"], queryFn: fetchDailyMenu });
+  const { data: restaurant = localRestaurant } = useQuery({
+    queryKey: ["restaurant"],
+    queryFn: fetchRestaurant,
+    initialData: localRestaurant,
+    ...menuQueryOptions,
+  });
+  const { data: categories = localCategories } = useQuery({
+    queryKey: ["categories"],
+    queryFn: fetchCategories,
+    initialData: localCategories,
+    ...menuQueryOptions,
+  });
+  const { data: products = localProducts } = useQuery({
+    queryKey: ["products"],
+    queryFn: fetchProducts,
+    initialData: localProducts,
+    ...menuQueryOptions,
+  });
+  const { data: dailyMenu } = useQuery({
+    queryKey: ["dailyMenu"],
+    queryFn: fetchDailyMenu,
+    initialData: localDailyMenu,
+    ...menuQueryOptions,
+  });
 
   const lang = useLang();
   const t = useT();
