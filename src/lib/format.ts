@@ -9,7 +9,7 @@ export function formatTL(price: number | null | undefined): string {
 
 export function storagePublicUrl(path: string | null | undefined): string | null {
   if (!path) return null;
-  if (path.startsWith("http")) return path;
+  if (path.startsWith("http") || path.startsWith("/")) return path;
   const base = import.meta.env.VITE_SUPABASE_URL;
   if (!base) return null;
   return `${base}/storage/v1/object/public/product-images/${path}`;

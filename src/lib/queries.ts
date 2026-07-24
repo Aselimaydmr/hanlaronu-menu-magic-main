@@ -28,6 +28,19 @@ const sortedLocalProducts = () =>
     return (a.category_id ?? "").localeCompare(b.category_id ?? "", "tr-TR");
   });
 
+const localProductsByName = new Map(localProducts.map((product) => [product.name_tr, product]));
+
+function mergeProductDefaults(product: Product): Product {
+  const defaults = localProductsByName.get(product.name_tr);
+  if (!defaults) return product;
+  return {
+    ...product,
+    description_tr: product.description_tr ?? defaults.description_tr,
+    description_en: product.description_en ?? defaults.description_en,
+    image_url: product.image_url ?? defaults.image_url,
+  };
+}
+
 function hasSupabaseConfig() {
   const viteEnv = import.meta.env;
   const processEnv = typeof process !== "undefined" ? process.env : {};
@@ -83,7 +96,7 @@ export async function fetchProducts(): Promise<Product[]> {
       .eq("restaurant_id", RESTAURANT_ID)
       .order("sort_order");
     if (error) throw error;
-    return data as unknown as Product[];
+    return (data as unknown as Product[]).map(mergeProductDefaults);
   }, sortedLocalProducts());
 }
 
