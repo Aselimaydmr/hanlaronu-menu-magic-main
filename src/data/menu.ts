@@ -108,7 +108,7 @@ export const restaurant: Restaurant = {
   address: "Beypazarı, Ankara",
   maps_url: null,
   instagram_url: null,
-  opening_hours: "07:00 - 22:00",
+  opening_hours: "7/24",
   is_open: businessSettings.isOpen,
   about_text:
     "Geleneksel Beypazarı lezzetlerini keşfedin. Ev yapımı yemekler, kahvaltı çeşitleri ve yöresel tatlar sizi bekliyor.",
@@ -128,6 +128,7 @@ export const categories: Category[] = [
 type ProductSeed = {
   category_id: string;
   name_tr: string;
+  description_tr?: string;
   price: number | null;
   sort_order: number;
   is_featured?: boolean;
@@ -162,7 +163,7 @@ function product(seed: ProductSeed): Product {
     category_id: categoryId,
     name_tr: seed.name_tr,
     name_en: null,
-    description_tr: description?.tr ?? null,
+    description_tr: seed.description_tr ?? description?.tr ?? null,
     description_en: description?.en ?? null,
     detailed_description_tr: null,
     detailed_description_en: null,
@@ -183,9 +184,35 @@ function product(seed: ProductSeed): Product {
 }
 
 export const products: Product[] = [
-  product({ category_id: "breakfast", name_tr: "Kahvaltı Tabağı", price: 300, sort_order: 1, is_featured: true, is_popular: true }),
-  product({ category_id: "breakfast", name_tr: "Serpme Kahvaltı (2 Kişilik)", price: 900, sort_order: 2, is_featured: true, is_popular: true }),
-  product({ category_id: "breakfast", name_tr: "Beypazarı Yöresel Kahvaltı (2 Kişilik)", price: 1400, sort_order: 3, is_featured: true, is_popular: true }),
+  product({
+    category_id: "breakfast",
+    name_tr: "Kahvaltı Tabağı",
+    description_tr: "Beyaz peynir, kaşar peynir, tulum peynir, tereyağ, bal, reçel, domates, salatalık, biber, haşlanmış yumurta, zeytin.",
+    price: 300,
+    sort_order: 1,
+    is_featured: true,
+    is_popular: true,
+  }),
+  product({
+    category_id: "breakfast",
+    name_tr: "Serpme Kahvaltı (2 Kişilik)",
+    description_tr:
+      "Sucuklu yumurta - Tereyağ - Kızarmış bazlama - Bal - Kaymak - Tahin - Pekmez - Havuç reçeli - Karadut reçeli - Beyaz peynir - Kaşar peynir - Çörek otlu peynir - Ezme - Beypazarı simidi - Beypazarı kurusu - Siyah ve yeşil zeytin - Söğüş - Yoğurt karma - Ceviz - Kayısı.",
+    price: 900,
+    sort_order: 2,
+    is_featured: true,
+    is_popular: true,
+  }),
+  product({
+    category_id: "breakfast",
+    name_tr: "Beypazarı Yöresel Kahvaltı (2 Kişilik)",
+    description_tr:
+      "Tarhana çorbası - Yaprak sarma - Soğanlı yumurta - Tereyağlı keşli bazlama - Yoğurt karması - Mumbar içi - Beypazarı simidi - Beypazarı kurusu - Havuç reçeli - Karadut reçeli - Köy tereyağ - Köy peyniri - Kaşar - Bal - Kaymak - Tahin - Acuka - Siyah zeytin - Yeşil zeytin - Söğüş - Ceviz - Kayısı - Pekmez - Çörek otlu peynir - Patates kavurma - Demleme çay.",
+    price: 1400,
+    sort_order: 3,
+    is_featured: true,
+    is_popular: true,
+  }),
 
   product({ category_id: "soups", name_tr: "Mercimek Çorbası", price: 100, sort_order: 1, is_popular: true, is_vegetarian: true }),
   product({ category_id: "soups", name_tr: "Ezogelin Çorbası", price: 100, sort_order: 2, is_vegetarian: true }),

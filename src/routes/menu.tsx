@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Search, Phone, MapPin, X, Instagram, MessageCircle, Star,
-  Leaf, Flame, ChevronRight, Clock,
+  Leaf, Flame, ChevronRight, Clock, ShoppingCart, Plus, Minus, Trash2,
 } from "lucide-react";
 import {
   fetchCategories, fetchProducts, fetchRestaurant, fetchDailyMenu,
@@ -27,6 +27,7 @@ export const Route = createFileRoute("/menu")({
 });
 
 type ProductFilter = "all" | "veg" | "spicy" | "featured" | "available";
+type Cart = Record<string, number>;
 
 function MenuPage() {
   const { data: restaurant = localRestaurant } = useQuery({
@@ -61,6 +62,8 @@ function MenuPage() {
   const [filter, setFilter] = useState<ProductFilter>("all");
   const [selected, setSelected] = useState<Product | null>(null);
   const [activeCat, setActiveCat] = useState<string | null>(null);
+  const [cart, setCart] = useState<Cart>({});
+  const [showCart, setShowCart] = useState(false);
   const sectionRefs = useRef<Record<string, HTMLDivElement | null>>({});
 
   const activeCategories = useMemo(() => categories.filter((c) => c.is_active), [categories]);
@@ -112,6 +115,31 @@ function MenuPage() {
   );
 
   const hasProducts = filteredProducts.length > 0;
+  const productsById = useMemo(() => new Map(products.map((p) => [p.id, p])), [products]);
+  const cartLines = useMemo(
+    () => Object.entries(cart)
+      .map(([id, quantity]) => {
+        const product = productsById.get(id);
+        return product ? { product, quantity } : null;
+      })
+      .filter((line): line is { product: Product; quantity: number } => Boolean(line)),
+    [cart, productsById],
+  );
+  const cartItemCount = cartLines.reduce((sum, line) => sum + line.quantity, 0);
+  const cartTotal = cartLines.reduce((sum, line) => sum + (line.product.price ?? 0) * line.quantity, 0);
+
+  const changeCartQuantity = (product: Product, delta: number) => {
+    if (!product.is_available) return;
+    setCart((current) => {
+      const nextQuantity = (current[product.id] ?? 0) + delta;
+      if (nextQuantity <= 0) {
+        const { [product.id]: _removed, ...rest } = current;
+        return rest;
+      }
+      return { ...current, [product.id]: nextQuantity };
+    });
+    if (delta > 0) setShowCart(true);
+  };
 
   useEffect(() => {
     if (activeCat && visibleCategories.some((c) => c.id === activeCat)) return;
@@ -304,7 +332,15 @@ function MenuPage() {
             <div key={cat.id} id={`cat-${cat.id}`} ref={(el) => { sectionRefs.current[cat.id] = el; }} className="scroll-mt-32">
               <Section title={pickLang(cat.name_tr, cat.name_en, lang) ?? ""}>
                 <div className="grid gap-3 sm:grid-cols-2">
-                  {items.map((p) => <ProductCard key={p.id} p={p} onOpen={() => setSelected(p)} cat={cat} />)}
+                  {items.map((p) => (
+                    <ProductCard
+                      key={p.id}
+                      p={p}
+                      onOpen={() => setSelected(p)}
+                      onAdd={() => changeCartQuantity(p, 1)}
+                      cat={cat}
+                    />
+                  ))}
                 </div>
               </Section>
             </div>
@@ -340,7 +376,28 @@ function MenuPage() {
         </footer>
       </main>
 
-      {selected && <ProductModal product={selected} onClose={() => setSelected(null)} />}
+      {cartItemCount > 0 && (
+        <CartPanel
+          lines={cartLines}
+          itemCount={cartItemCount}
+          total={cartTotal}
+          isOpen={showCart}
+          onToggle={() => setShowCart((value) => !value)}
+          onChangeQuantity={changeCartQuantity}
+          onClear={() => {
+            setCart({});
+            setShowCart(false);
+          }}
+        />
+      )}
+
+      {selected && (
+        <ProductModal
+          product={selected}
+          onClose={() => setSelected(null)}
+          onAdd={() => changeCartQuantity(selected, 1)}
+        />
+      )}
     </div>
   );
 }
@@ -357,26 +414,29 @@ function Section({ title, children }: { title: string; children: React.ReactNode
   );
 }
 
-function ProductCard({ p, onOpen, cat }: { p: Product; onOpen: () => void; cat: Category }) {
+function ProductCard({ p, onOpen, onAdd, cat }: { p: Product; onOpen: () => void; onAdd: () => void; cat: Category }) {
   const lang = useLang();
   const t = useT();
   const description = pickLang(p.description_tr, p.description_en, lang) ?? pickLang(cat.name_tr, cat.name_en, lang);
 
   return (
-    <button
-      onClick={onOpen}
+    <div
       className={`card-elevated group flex w-full min-w-0 overflow-hidden text-left transition hover:border-primary/60 ${!p.is_available ? "opacity-55" : ""}`}
     >
-      <ProductImage p={p} className="h-24 w-24 shrink-0" />
+      <button type="button" onClick={onOpen} className="shrink-0">
+        <ProductImage p={p} className="h-24 w-24" />
+      </button>
       <div className="min-w-0 flex-1 p-3">
-        <div className="flex items-start justify-between gap-2">
-          <h3 className="min-w-0 break-words text-sm font-semibold leading-snug">{pickLang(p.name_tr, p.name_en, lang)}</h3>
-          <div className="flex shrink-0 gap-1 pt-0.5">
-            {p.is_vegetarian && <Leaf size={12} className="text-emerald-400" />}
-            {p.is_spicy && <Flame size={12} className="text-red-400" />}
+        <button type="button" onClick={onOpen} className="block w-full text-left">
+          <div className="flex items-start justify-between gap-2">
+            <h3 className="min-w-0 break-words text-sm font-semibold leading-snug">{pickLang(p.name_tr, p.name_en, lang)}</h3>
+            <div className="flex shrink-0 gap-1 pt-0.5">
+              {p.is_vegetarian && <Leaf size={12} className="text-emerald-400" />}
+              {p.is_spicy && <Flame size={12} className="text-red-400" />}
+            </div>
           </div>
-        </div>
-        <p className="mt-0.5 line-clamp-2 text-xs text-muted-foreground">{description}</p>
+          <p className="mt-0.5 line-clamp-2 text-xs text-muted-foreground">{description}</p>
+        </button>
         <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
           <div className="text-sm font-semibold gold-text">{formatTL(p.price)}</div>
           <div className="flex flex-wrap items-center justify-end gap-1">
@@ -384,9 +444,18 @@ function ProductCard({ p, onOpen, cat }: { p: Product; onOpen: () => void; cat: 
             {p.is_new && <Badge kind="outline">{t("new")}</Badge>}
           </div>
         </div>
+        {p.is_available && (
+          <button
+            type="button"
+            onClick={onAdd}
+            className="mt-2 inline-flex w-full items-center justify-center gap-1 rounded-lg border border-primary/50 px-2.5 py-1.5 text-xs font-semibold text-primary transition hover:bg-primary/10"
+          >
+            <ShoppingCart size={13} /> {t("addToCart")}
+          </button>
+        )}
         {!p.is_available && <div className="mt-1 text-[10px] text-red-300">{t("unavailable")}</div>}
       </div>
-    </button>
+    </div>
   );
 }
 
@@ -410,7 +479,7 @@ function ProductImage({ p, className }: { p: Product; className?: string }) {
   return <img loading="lazy" src={url} alt={p.name_tr} className={`object-cover ${className ?? ""}`} />;
 }
 
-function ProductModal({ product, onClose }: { product: Product; onClose: () => void }) {
+function ProductModal({ product, onClose, onAdd }: { product: Product; onClose: () => void; onAdd: () => void }) {
   const lang = useLang();
   const t = useT();
   useEffect(() => {
@@ -466,11 +535,101 @@ function ProductModal({ product, onClose }: { product: Product; onClose: () => v
           {!product.is_available && (
             <div className="mt-4 rounded-lg border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-300">{t("unavailable")}</div>
           )}
-          <button onClick={onClose} className="btn-gold mt-6 inline-flex w-full items-center justify-center gap-1">
+          {product.is_available && (
+            <button onClick={onAdd} className="btn-gold mt-6 inline-flex w-full items-center justify-center gap-1">
+              <ShoppingCart size={16} /> {t("addToCart")}
+            </button>
+          )}
+          <button onClick={onClose} className="mt-3 inline-flex w-full items-center justify-center gap-1 rounded-lg border border-border px-4 py-2.5 text-sm font-semibold text-muted-foreground transition hover:border-primary/60 hover:text-foreground">
             {t("close")} <ChevronRight size={16} />
           </button>
         </div>
       </div>
+    </div>
+  );
+}
+
+function CartPanel({
+  lines,
+  itemCount,
+  total,
+  isOpen,
+  onToggle,
+  onChangeQuantity,
+  onClear,
+}: {
+  lines: { product: Product; quantity: number }[];
+  itemCount: number;
+  total: number;
+  isOpen: boolean;
+  onToggle: () => void;
+  onChangeQuantity: (product: Product, delta: number) => void;
+  onClear: () => void;
+}) {
+  const lang = useLang();
+  const t = useT();
+
+  return (
+    <div className="fixed inset-x-0 bottom-0 z-40 mx-auto max-w-3xl px-4 pb-4 sm:px-5">
+      {isOpen && (
+        <div className="card-elevated mb-3 max-h-[45vh] overflow-y-auto p-4 animate-fade-up">
+          <div className="mb-3 flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2 font-semibold">
+              <ShoppingCart size={17} className="gold-text" /> {t("cart")}
+            </div>
+            <button
+              type="button"
+              onClick={onClear}
+              className="inline-flex items-center gap-1 rounded-lg border border-border px-2 py-1 text-xs text-muted-foreground hover:border-primary/60"
+            >
+              <Trash2 size={13} /> {t("clearCart")}
+            </button>
+          </div>
+          <div className="space-y-3">
+            {lines.map(({ product, quantity }) => (
+              <div key={product.id} className="flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <div className="truncate text-sm font-medium">{pickLang(product.name_tr, product.name_en, lang)}</div>
+                  <div className="text-xs text-muted-foreground">{formatTL(product.price)}</div>
+                </div>
+                <div className="flex shrink-0 items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => onChangeQuantity(product, -1)}
+                    className="grid h-8 w-8 place-items-center rounded-full border border-border hover:border-primary/60"
+                    aria-label="Azalt"
+                  >
+                    <Minus size={14} />
+                  </button>
+                  <span className="w-5 text-center text-sm font-semibold">{quantity}</span>
+                  <button
+                    type="button"
+                    onClick={() => onChangeQuantity(product, 1)}
+                    className="grid h-8 w-8 place-items-center rounded-full border border-border hover:border-primary/60"
+                    aria-label="Artır"
+                  >
+                    <Plus size={14} />
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+          <div className="mt-4 flex items-center justify-between border-t border-border pt-3">
+            <span className="text-sm text-muted-foreground">{t("cartTotal")}</span>
+            <span className="text-lg font-semibold gold-text">{formatTL(total)}</span>
+          </div>
+        </div>
+      )}
+      <button
+        type="button"
+        onClick={onToggle}
+        className="btn-gold flex w-full items-center justify-between gap-3 px-4 py-3"
+      >
+        <span className="inline-flex items-center gap-2">
+          <ShoppingCart size={18} /> {t("cart")} ({itemCount} {t("itemCount")})
+        </span>
+        <span>{formatTL(total)}</span>
+      </button>
     </div>
   );
 }

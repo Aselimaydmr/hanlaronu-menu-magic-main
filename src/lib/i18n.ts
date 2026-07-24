@@ -56,6 +56,12 @@ const dict = {
   noResults: { tr: "Ürün bulunamadı", en: "No products found" },
   discover: { tr: "Geleneksel Beypazarı lezzetlerini keşfedin.", en: "Discover traditional Beypazarı flavors." },
   scanQr: { tr: "Menüyü görüntülemek için QR kodu okutun", en: "Scan the QR code to view the menu" },
+  addToCart: { tr: "Sepete Ekle", en: "Add to Cart" },
+  cart: { tr: "Sepet", en: "Cart" },
+  cartEmpty: { tr: "Sepet boş", en: "Cart is empty" },
+  cartTotal: { tr: "Toplam", en: "Total" },
+  itemCount: { tr: "ürün", en: "items" },
+  clearCart: { tr: "Sepeti Temizle", en: "Clear Cart" },
 };
 
 export function useT() {
