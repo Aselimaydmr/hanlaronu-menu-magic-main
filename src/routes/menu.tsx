@@ -28,6 +28,8 @@ export const Route = createFileRoute("/menu")({
   component: MenuPage,
 });
 
+type ProductFilter = "all" | "veg" | "spicy" | "featured" | "available";
+
 function MenuPage() {
   const { data: restaurant = localRestaurant } = useQuery({
     queryKey: ["restaurant"],
@@ -58,6 +60,7 @@ function MenuPage() {
   const t = useT();
   const [search, setSearch] = useState("");
   const [showSearch, setShowSearch] = useState(false);
+  const [filter, setFilter] = useState<ProductFilter>("all");
   const [selected, setSelected] = useState<Product | null>(null);
   const [activeCat, setActiveCat] = useState<string | null>(null);
   const [recentlyAddedId, setRecentlyAddedId] = useState<string | null>(null);
@@ -81,9 +84,13 @@ function MenuPage() {
         ].filter(Boolean).join(" ").toLocaleLowerCase("tr-TR");
         if (!hay.includes(q)) return false;
       }
+      if (filter === "veg" && !p.is_vegetarian) return false;
+      if (filter === "spicy" && !p.is_spicy) return false;
+      if (filter === "featured" && !p.is_featured && !p.is_popular) return false;
+      if (filter === "available" && !p.is_available) return false;
       return true;
     });
-  }, [products, search]);
+  }, [products, search, filter]);
 
   const productsByCat = useMemo(() => {
     const m = new Map<string, Product[]>();
@@ -254,6 +261,26 @@ function MenuPage() {
       </div>
 
       <main className="mx-auto max-w-3xl px-4 sm:px-5">
+        <div className="mt-4 flex flex-wrap gap-2">
+          {([
+            ["all", t("filterAll")],
+            ["available", t("filterAvailable")],
+            ["featured", t("filterFeatured")],
+            ["veg", t("filterVeg")],
+            ["spicy", t("filterSpicy")],
+          ] as const).map(([key, label]) => (
+            <button
+              key={key}
+              type="button"
+              aria-pressed={filter === key}
+              onClick={() => setFilter(key)}
+              className={`rounded-full border px-3 py-1 text-xs ${filter === key ? "border-primary text-primary" : "border-border text-muted-foreground"}`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+
         <div className="card-elevated relative mt-6 overflow-hidden p-5">
           <div
             className="absolute inset-0 opacity-30 pointer-events-none"
