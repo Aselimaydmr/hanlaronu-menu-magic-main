@@ -20,6 +20,8 @@ export type Restaurant = {
 export type Category = {
   id: string;
   restaurant_id: string;
+  name?: string;
+  slug?: string;
   name_tr: string;
   name_en: string | null;
   icon: string | null;
@@ -31,8 +33,10 @@ export type Product = {
   id: string;
   restaurant_id: string;
   category_id: string | null;
+  name?: string;
   name_tr: string;
   name_en: string | null;
+  description?: string | null;
   description_tr: string | null;
   description_en: string | null;
   detailed_description_tr: string | null;

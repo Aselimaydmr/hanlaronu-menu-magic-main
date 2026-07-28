@@ -8,6 +8,7 @@ import {
 import toast from "react-hot-toast";
 import {
   fetchCategories, fetchProducts, fetchRestaurant, fetchDailyMenu,
+  getMenuDataWarning,
   localCategories, localDailyMenu, localProducts, localRestaurant,
   type Product, type Category,
 } from "@/lib/queries";
@@ -31,30 +32,37 @@ export const Route = createFileRoute("/menu")({
 type ProductFilter = "all" | "veg" | "spicy" | "featured" | "available";
 
 function MenuPage() {
-  const { data: restaurant = localRestaurant } = useQuery({
+  const restaurantQuery = useQuery({
     queryKey: ["restaurant"],
     queryFn: fetchRestaurant,
-    initialData: localRestaurant,
+    placeholderData: localRestaurant,
     ...menuQueryOptions,
   });
-  const { data: categories = localCategories } = useQuery({
+  const categoriesQuery = useQuery({
     queryKey: ["categories"],
     queryFn: fetchCategories,
-    initialData: localCategories,
+    placeholderData: localCategories,
     ...menuQueryOptions,
   });
-  const { data: products = localProducts } = useQuery({
+  const productsQuery = useQuery({
     queryKey: ["products"],
     queryFn: fetchProducts,
-    initialData: localProducts,
+    placeholderData: localProducts,
     ...menuQueryOptions,
   });
-  const { data: dailyMenu } = useQuery({
+  const dailyMenuQuery = useQuery({
     queryKey: ["dailyMenu"],
     queryFn: fetchDailyMenu,
-    initialData: localDailyMenu,
+    placeholderData: localDailyMenu,
     ...menuQueryOptions,
   });
+  const restaurant = restaurantQuery.data ?? localRestaurant;
+  const categories = categoriesQuery.data ?? localCategories;
+  const products = productsQuery.data ?? localProducts;
+  const dailyMenu = dailyMenuQuery.data;
+  const isMenuLoading = restaurantQuery.isFetching || categoriesQuery.isFetching || productsQuery.isFetching;
+  const hasMenuError = restaurantQuery.isError || categoriesQuery.isError || productsQuery.isError || dailyMenuQuery.isError;
+  const menuDataWarning = getMenuDataWarning();
 
   const lang = useLang();
   const t = useT();
@@ -281,6 +289,18 @@ function MenuPage() {
           ))}
         </div>
 
+        {isMenuLoading && (
+          <div className="mt-4 rounded-lg border border-border bg-surface px-3 py-2 text-xs text-muted-foreground">
+            Menü bilgileri güncelleniyor...
+          </div>
+        )}
+
+        {(hasMenuError || menuDataWarning) && (
+          <div className="mt-4 rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs text-red-200">
+            {menuDataWarning ?? "Menü bilgileri şu anda Supabase'den okunamadı. Yerel menü gösteriliyor."}
+          </div>
+        )}
+
         <div className="card-elevated relative mt-6 overflow-hidden p-5">
           <div
             className="absolute inset-0 opacity-30 pointer-events-none"
@@ -495,26 +515,48 @@ function ProductImage({ p, className }: { p: Product; className?: string }) {
 function ProductModal({ product, onClose, onAdd, isAdded }: { product: Product; onClose: () => void; onAdd: () => void; isAdded: boolean }) {
   const lang = useLang();
   const t = useT();
+  const [isViewerOpen, setIsViewerOpen] = useState(false);
+  const [imageFailed, setImageFailed] = useState(false);
+  const url = storagePublicUrl(product.image_url);
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      if (isViewerOpen) setIsViewerOpen(false);
+      else onClose();
+    };
     document.addEventListener("keydown", onKey);
     document.body.style.overflow = "hidden";
     return () => {
       document.removeEventListener("keydown", onKey);
       document.body.style.overflow = "";
     };
-  }, [onClose]);
-  const url = storagePublicUrl(product.image_url);
+  }, [isViewerOpen, onClose]);
+  useEffect(() => {
+    setImageFailed(false);
+    setIsViewerOpen(false);
+  }, [url]);
   const description =
     pickLang(product.detailed_description_tr, product.detailed_description_en, lang)
     ?? pickLang(product.description_tr, product.description_en, lang);
 
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 backdrop-blur-sm animate-fade-up sm:items-center" onClick={onClose}>
-      <div onClick={(e) => e.stopPropagation()} className="card-elevated max-h-[92vh] w-full overflow-y-auto rounded-t-2xl sm:max-w-lg sm:rounded-2xl">
+      <div onClick={(e) => e.stopPropagation()} className="card-elevated max-h-[90vh] w-full overflow-y-auto rounded-t-2xl sm:max-w-4xl sm:rounded-2xl">
         <div className="relative">
-          {url ? (
-            <img src={url} alt={product.name_tr} className="h-56 w-full object-cover" />
+          {url && !imageFailed ? (
+            <button
+              type="button"
+              onClick={() => setIsViewerOpen(true)}
+              className="flex w-full cursor-zoom-in items-center justify-center bg-black"
+              aria-label="Görseli tam ekran aç"
+            >
+              <img
+                src={url}
+                alt={product.name_tr}
+                onError={() => setImageFailed(true)}
+                className="h-auto max-h-[75vh] w-full object-contain"
+              />
+            </button>
           ) : (
             <div className="grid h-56 w-full place-items-center bg-gradient-to-br from-[#2b271f] to-[#1a1815]">
               <Star size={40} className="gold-text opacity-30" />
@@ -566,6 +608,37 @@ function ProductModal({ product, onClose, onAdd, isAdded }: { product: Product; 
           </button>
         </div>
       </div>
+      {isViewerOpen && url && !imageFailed && (
+        <div
+          className="fixed inset-0 z-[60] flex items-center justify-center bg-black/90 p-3 backdrop-blur-sm"
+          onClick={(e) => {
+            e.stopPropagation();
+            setIsViewerOpen(false);
+          }}
+        >
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              setIsViewerOpen(false);
+            }}
+            className="absolute right-4 top-4 rounded-full bg-background/80 p-2 text-foreground backdrop-blur"
+            aria-label="Görseli kapat"
+          >
+            <X size={18} />
+          </button>
+          <img
+            src={url}
+            alt={product.name_tr}
+            onClick={(e) => e.stopPropagation()}
+            onError={() => {
+              setImageFailed(true);
+              setIsViewerOpen(false);
+            }}
+            className="max-h-[90vh] max-w-[95vw] object-contain"
+          />
+        </div>
+      )}
     </div>
   );
 }
