@@ -313,15 +313,15 @@ INSERT INTO public.products (
   ('00000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000007','Soda','Soda','Sıcak ve soğuk içecek seçenekleri.','Sıcak ve soğuk içecek seçenekleri.','Hot and cold drink options.','/menu-images/drinks.png',20,8,true,false,false,false,true),
   ('00000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000007','Su','Su','Sıcak ve soğuk içecek seçenekleri.','Sıcak ve soğuk içecek seçenekleri.','Hot and cold drink options.','/menu-images/drinks.png',20,9,true,false,false,false,true)
 ON CONFLICT (category_id, name) DO UPDATE SET
-  name_tr = EXCLUDED.name_tr,
-  description = EXCLUDED.description,
-  description_tr = EXCLUDED.description_tr,
-  description_en = EXCLUDED.description_en,
-  image_url = EXCLUDED.image_url,
-  price = EXCLUDED.price,
-  sort_order = EXCLUDED.sort_order,
-  is_available = EXCLUDED.is_available,
-  is_featured = EXCLUDED.is_featured,
-  is_popular = EXCLUDED.is_popular,
-  is_spicy = EXCLUDED.is_spicy,
-  is_vegetarian = EXCLUDED.is_vegetarian;
+  name_tr = COALESCE(public.products.name_tr, EXCLUDED.name_tr),
+  description = COALESCE(public.products.description, EXCLUDED.description),
+  description_tr = COALESCE(public.products.description_tr, EXCLUDED.description_tr),
+  description_en = COALESCE(public.products.description_en, EXCLUDED.description_en),
+  image_url = COALESCE(public.products.image_url, EXCLUDED.image_url),
+  price = COALESCE(public.products.price, EXCLUDED.price),
+  sort_order = COALESCE(public.products.sort_order, EXCLUDED.sort_order),
+  is_available = public.products.is_available,
+  is_featured = public.products.is_featured,
+  is_popular = public.products.is_popular,
+  is_spicy = public.products.is_spicy,
+  is_vegetarian = public.products.is_vegetarian;

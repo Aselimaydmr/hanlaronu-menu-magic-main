@@ -296,7 +296,17 @@ function ProductForm({ initial, categories, onClose }: { initial?: Product; cate
 
       if (error) throw error;
       setForm((current) => ({ ...current, image_url: path }));
-      toast.success("Görsel yüklendi. Kaydetmeyi unutmayın.");
+      if (initial?.id) {
+        const { error: updateError } = await supabase
+          .from("products")
+          .update({ image_url: path })
+          .eq("id", initial.id);
+        if (updateError) throw updateError;
+        queryClient.invalidateQueries({ queryKey: ["products"] });
+        toast.success("Görsel yüklendi ve ürüne kaydedildi.");
+      } else {
+        toast.success("Görsel yüklendi. Ürünü kaydetmeyi unutmayın.");
+      }
     } catch (error) {
       toast.error(`Görsel yüklenemedi: ${(error as Error).message}`);
     } finally {
